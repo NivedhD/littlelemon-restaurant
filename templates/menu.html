@@ -1,0 +1,43 @@
+{% extends 'base.html' %} {% load static %} {% block content %}
+
+<h1>Menu</h1>
+
+<div class="menu-container">
+  {% for item in menu.menu %}
+  <a
+    href="{% url 'menu_item_page' item.pk %}"
+    style="text-decoration: none; color: inherit"
+  >
+    <div class="menu-card">
+      {% if item.image_name %}
+      <img
+        src="{% static 'img/menu_items/' %}{{ item.image_name }}"
+        class="menu-img"
+        alt="{{ item.title }}"
+      />
+      {% else %}
+      <div
+        class="menu-img"
+        style="
+          background: #e0e0e0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        "
+      >
+        <span style="color: #999; font-size: 0.9rem">No Image</span>
+      </div>
+      {% endif %}
+      <div class="menu-info">
+        <div class="menu-header">
+          <h3>{{ item.title }}</h3>
+          <span class="menu-price">${{ item.price }}</span>
+        </div>
+        <p class="menu-desc">{{ item.description }}</p>
+      </div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+
+{% endblock %}

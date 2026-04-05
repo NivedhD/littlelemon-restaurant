@@ -1,0 +1,130 @@
+{% extends 'base.html' %} {% load static %} {% block content %}
+
+<section>
+  <article>
+    <h1>Reservations</h1>
+
+    <div class="reservations-filter">
+      <label for="filter_date">Date:</label>
+      <input type="date" id="filter_date" />
+      <span id="booking_count" class="booking-count-badge"></span>
+    </div>
+
+    <div id="bookings_display"></div>
+  </article>
+</section>
+
+<script>
+  const MAX_TABLES = 10;
+
+  const today = new Date().toISOString().split("T")[0];
+  document.getElementById("filter_date").value = today;
+  loadSummary();
+  document.getElementById("filter_date").min = today;
+
+  document
+    .getElementById("filter_date")
+    .addEventListener("change", loadSummary);
+
+  function getSlots(dateVal) {
+    const day = new Date(dateVal).getDay();
+    let openHour, closeHour;
+    if (day === 6) {
+      openHour = 14;
+      closeHour = 23;
+    } else if (day === 0) {
+      openHour = 14;
+      closeHour = 21;
+    } else {
+      openHour = 14;
+      closeHour = 22;
+    }
+
+    const slots = [];
+    for (let h = openHour; h < closeHour; h++) {
+      const hour12 = h > 12 ? h - 12 : h;
+      const ampm = h >= 12 ? "PM" : "AM";
+      slots.push({
+        value: `${String(h).padStart(2, "0")}:00`,
+        label: `${hour12}:00 ${ampm}`,
+      });
+    }
+    return slots;
+  }
+
+  function loadSummary() {
+    const date = document.getElementById("filter_date").value;
+    const display = document.getElementById("bookings_display");
+    const countBadge = document.getElementById("booking_count");
+
+    fetch("{% url 'bookings_api' %}?date=" + date)
+      .then((r) => r.json())
+      .then((data) => {
+        const slots = getSlots(date);
+
+        const slotSummary = {};
+        slots.forEach((s) => (slotSummary[s.value] = 0));
+
+        data.forEach((item) => {
+          const time = item.fields.booking_date.substring(11, 16);
+          const tables = Math.ceil(item.fields.number_of_guests / 4);
+          if (slotSummary[time] !== undefined) {
+            slotSummary[time] += tables;
+          }
+        });
+
+        const totalBooked = data.length;
+        countBadge.innerHTML = `${totalBooked} booking${totalBooked !== 1 ? "s" : ""} today`;
+
+        let html = `
+          <table class="res-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>🕐 Time Slot</th>
+                <th>🪑 Tables Booked</th>
+                <th>✅ Tables Available(4 Per Table)</th>
+                <th>Capacity</th>
+              </tr>
+            </thead>
+            <tbody>
+        `;
+
+        slots.forEach((slot, index) => {
+          const booked = slotSummary[slot.value];
+          const available = Math.max(0, MAX_TABLES - booked);
+          const isFull = available === 0;
+          const fillPct = Math.min(100, (booked / MAX_TABLES) * 100);
+
+          html += `
+            <tr>
+              <td class="row-num">${index + 1}</td>
+              <td class="row-time">${slot.label}</td>
+              <td>
+                <span class="badge ${isFull ? "badge-full" : "badge-booked"}">
+                  ${booked} / ${MAX_TABLES}
+                </span>
+              </td>
+              <td>
+                <span class="badge ${isFull ? "badge-full" : "badge-available"}">
+                  ${isFull ? "🔴 Fully Booked" : `${available} tables left`}
+                </span>
+              </td>
+              <td>
+                <div class="progress-bar-wrap">
+                  <div class="progress-bar-fill ${isFull ? "progress-full" : ""}"
+                       style="width:${fillPct}%;">
+                  </div>
+                </div>
+              </td>
+            </tr>
+          `;
+        });
+
+        html += `</tbody></table>`;
+        display.innerHTML = html;
+      });
+  }
+</script>
+
+{% endblock %}

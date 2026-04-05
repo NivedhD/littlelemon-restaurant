@@ -1,0 +1,151 @@
+{% extends 'base.html' %} {% load static %} {% block content %}
+<section>
+  <article>
+    <h1>Make a Reservation</h1>
+    <div class="row">
+      <div class="column">
+        <p>
+          <label for="name">Full Name:</label>
+          <input type="text" id="name" placeholder="Your full name" />
+        </p>
+        <p>
+          <label for="number_of_guests">Number of Guests:</label>
+          <input
+            type="number"
+            id="number_of_guests"
+            min="1"
+            max="20"
+            placeholder="e.g. 2"
+          />
+        </p>
+        <p>
+          <label for="booking_date">Date:</label>
+          <input type="date" id="booking_date" />
+        </p>
+        <p>
+          <label for="booking_time">Time:</label>
+          <select id="booking_time">
+            <option value="" disabled selected>Select time</option>
+          </select>
+        </p>
+        <button id="button" type="button">Reserve</button>
+        <p id="message" style="font-weight: bold; margin-top: 1rem"></p>
+      </div>
+
+      <div
+        class="column"
+        style="display: flex; align-items: center; justify-content: center"
+      >
+        <div
+          style="
+            background: #f4f4f4;
+            border-radius: 12px;
+            padding: 2rem;
+            text-align: center;
+          "
+        >
+          <h2 style="color: #495e57">🍋 Little Lemon</h2>
+          <p>We are open 7 days a week</p>
+          <ul style="list-style: none; padding: 0; font-size: 1rem">
+            <li>Mon – Fri: 2pm – 10pm</li>
+            <li>Saturday: 2pm – 11pm</li>
+            <li>Sunday: 2pm – 9pm</li>
+          </ul>
+          <p style="margin-top: 1rem">
+            Already booked?
+            <a href="{% url 'bookings' %}">View Reservations →</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </article>
+</section>
+
+<script>
+  const today = new Date().toISOString().split("T")[0];
+  document.getElementById("booking_date").value = today;
+  document.getElementById("booking_date").min = today;
+  updateTimeSlots();
+
+  document
+    .getElementById("booking_date")
+    .addEventListener("change", function () {
+      updateTimeSlots();
+    });
+
+  function updateTimeSlots() {
+    const dateVal = document.getElementById("booking_date").value;
+    const date = new Date(dateVal);
+    const day = date.getDay();
+
+    let openHour, closeHour;
+
+    if (day === 6) {
+      openHour = 14;
+      closeHour = 23;
+    } else if (day === 0) {
+      openHour = 14;
+      closeHour = 21;
+    } else {
+      openHour = 14;
+      closeHour = 22;
+    }
+
+    const select = document.getElementById("booking_time");
+    let options = '<option value="" disabled selected>Select time</option>';
+
+    for (let h = openHour; h < closeHour; h++) {
+      const hour12 = h > 12 ? h - 12 : h;
+      const ampm = h >= 12 ? "PM" : "AM";
+      const value = `${String(h).padStart(2, "0")}:00`;
+      const label = `${hour12}:00 ${ampm}`;
+      options += `<option value="${value}">${label}</option>`;
+    }
+
+    select.innerHTML = options;
+  }
+
+  document.getElementById("button").addEventListener("click", function () {
+    const name = document.getElementById("name").value.trim();
+    const guests = document.getElementById("number_of_guests").value;
+    const date = document.getElementById("booking_date").value;
+    const time = document.getElementById("booking_time").value;
+
+    if (!name || !guests || !date || !time) {
+      document.getElementById("message").style.color = "red";
+      document.getElementById("message").innerHTML =
+        "⚠️ Please fill in all fields.";
+      return;
+    }
+
+    const booking_date = `${date}T${time}:00`;
+
+    fetch("{% url 'book' %}", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": "{{ csrf_token }}",
+      },
+      body: JSON.stringify({
+        name: name,
+        number_of_guests: parseInt(guests),
+        booking_date: booking_date,
+      }),
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.status === "success") {
+          document.getElementById("message").style.color = "green";
+          document.getElementById("message").innerHTML =
+            "✅ Reservation confirmed! <a href='{% url 'bookings' %}'>View all reservations →</a>";
+          document.getElementById("name").value = "";
+          document.getElementById("number_of_guests").value = "";
+          document.getElementById("booking_time").selectedIndex = 0;
+        } else {
+          document.getElementById("message").style.color = "red";
+          document.getElementById("message").innerHTML = "❌ " + data.message;
+        }
+      });
+  });
+</script>
+{% endblock %}
